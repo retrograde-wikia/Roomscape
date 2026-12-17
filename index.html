@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Cozy room maker</title>
+<meta name="claude:search" content="A 3D bedroom decorator with a soft cartoon look. Pick furniture from a categorized inventory, drag to move it, scroll to turn it, and right-click for color and other options in an isometric room, switch between day and night, and visit other profiles to decorate their rooms. It has a pretend neighborhood social feed where profiles post, reply and like. A paper cutout buddy wanders each room and can be swapped for your own picture. A dollhouse-style room designer.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="css/fonts.css">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="sky" aria-hidden="true"></div>
+<div id="start" role="dialog" aria-modal="true" aria-labelledby="st-title">
+ <main class="stcard">
+  <svg class="stlogo" viewBox="0 0 64 64" aria-hidden="true"><path d="M8 30 32 10l24 20v22a4 4 0 0 1-4 4H12a4 4 0 0 1-4-4z" fill="#fbead7" stroke="#7a4c38" stroke-width="3" stroke-linejoin="round"/><rect x="26" y="34" width="12" height="22" rx="3" fill="#e2704f" stroke="#7a4c38" stroke-width="3"/><circle cx="46" cy="30" r="4" class="glow" fill="#f3cf8a" stroke="#7a4c38" stroke-width="2.5"/></svg>
+  <h1 id="st-title">Cozy room</h1>
+  <p class="sttag">A quiet place that belongs to you.</p>
+
+  <section id="sv-welcome" hidden>
+   <p>Welcome back.</p>
+   <p class="meta">Your space: <strong id="st-who"></strong></p>
+   <div class="stbtns"><button class="primary" id="st-continue">Continue</button><button class="quiet" id="st-other">Use a different key</button></div>
+  </section>
+
+  <section id="sv-home" hidden>
+   <form id="st-connect">
+    <label for="st-token">Your GitHub key</label>
+    <input id="st-token" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste it here">
+    <div id="st-repowrap" hidden>
+     <label for="st-repo">Which repository?</label>
+     <input id="st-repo" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="your-name/your-repo">
+    </div>
+    <label class="check"><input type="checkbox" id="st-remember" checked> Remember me on this device</label>
+    <p class="meta small">Your key and unlock are kept in this browser only, and never sent anywhere but GitHub. Untick this on a shared computer.</p>
+    <button class="primary">Connect</button>
+   </form>
+   <details>
+    <summary>First time? Set up your own storage</summary>
+    <ol>
+     <li>Make a free account at github.com if you need one, then create a new <strong>private</strong> repository. Tick “Add a README”.</li>
+     <li><a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">Create a fine-grained key</a>. Choose “Only select repositories” and pick that repository. Under Repository permissions, set <strong>Contents</strong> to Read and write. Set an expiration.</li>
+     <li>Copy the key and paste it above.</li>
+     <li>Next you'll choose a passphrase that locks everything before it leaves this computer.</li>
+    </ol>
+   </details>
+   <button class="quiet" id="st-local">Just look around on this device</button>
+   <p class="meta small">That keeps everything on this computer and doesn't use GitHub.</p>
+  </section>
+
+  <section id="sv-new" hidden>
+   <h2>Create a passphrase</h2>
+   <p>Your space: <strong id="st-new-for"></strong></p>
+   <p>Everything is locked with this passphrase before it is saved to GitHub. <strong>If you forget it, nobody can get your data back</strong>, not even GitHub. Write it down somewhere safe.</p>
+   <form id="st-newform">
+    <label for="st-pass1">Passphrase</label>
+    <input id="st-pass1" type="password" autocomplete="new-password" placeholder="At least 8 characters">
+    <label for="st-pass2">Type it again</label>
+    <input id="st-pass2" type="password" autocomplete="new-password">
+    <div class="stbtns"><button class="primary">Create my space</button><button type="button" class="quiet st-back">Back</button></div>
+   </form>
+  </section>
+
+  <section id="sv-existing" hidden>
+   <h2>Enter your passphrase</h2>
+   <p>Your space: <strong id="st-existing-for"></strong></p>
+   <form id="st-existingform">
+    <label for="st-pass">Passphrase</label>
+    <input id="st-pass" type="password" autocomplete="current-password">
+    <div class="stbtns"><button class="primary">Unlock</button><button type="button" class="quiet st-back">Back</button></div>
+   </form>
+  </section>
+
+  <p id="st-msg" role="status" aria-live="polite"></p>
+ </main>
+</div>
+
+
+<div id="app">
+ <header>
+  <h1 id="title">My room</h1>
+  <div class="row">
+   <button id="undo" disabled>Undo</button>
+   <button id="night" aria-pressed="false">Night</button>
+   <button id="reset">Start over</button>
+   <button id="home" hidden>Back to my room</button>
+   <span id="sync" role="status" hidden></span>
+   <button id="who" aria-expanded="false" aria-controls="people"></button>
+  </div>
+ </header>
+ <main id="stage">
+  <div id="err" hidden></div>
+  <p id="tip" aria-live="polite"></p>
+  <p id="savestatus" role="alert" hidden></p>
+  <section id="inv" class="card" aria-label="Furniture inventory" hidden><div id="tabs" role="tablist"></div><div id="items"></div></section>
+  <button id="bag" aria-label="Furniture inventory" title="Furniture" aria-expanded="false" aria-controls="inv">
+   <svg viewBox="0 0 48 48" fill="#e2704f" stroke="#4d2f24" stroke-width="2.5" stroke-linejoin="round" aria-hidden="true"><path d="M11 24V13a6 6 0 0 1 6-6h14a6 6 0 0 1 6 6v11"/><path d="M5 22a5 5 0 0 1 10 0v6h18v-6a5 5 0 0 1 10 0v15H5z"/><path d="M10 37v5M38 37v5" fill="none"/></svg>
+  </button>
+  <section id="people" class="card" aria-label="Profiles" hidden>
+   <h2>Visit a room</h2><div id="list"></div>
+   <form id="newform"><input id="newname" maxlength="16" placeholder="New profile name" aria-label="New profile name" autocomplete="off"><button>Add</button></form>
+   <section id="account" aria-label="Account">
+    <h2>Where your data lives</h2>
+    <p id="acctlabel" class="meta"></p>
+    <button id="logout">Log out</button>
+   </section>
+   <section id="backup" aria-label="Backup">
+    <h2>Backup</h2>
+    <p id="backupnote" class="meta" role="status"></p>
+    <div class="btns"><button id="export">Export backup</button><button id="restore">Restore…</button></div>
+    <button id="restoreok" hidden></button>
+    <input type="file" id="backupfile" accept="application/json,.json" hidden>
+   </section>
+  </section>
+  <button id="palbtn" class="corner" aria-label="Walking buddy" title="Walking buddy">
+   <svg viewBox="0 0 48 48" fill="#f3cf8a" stroke="#4d2f24" stroke-width="2.5" stroke-linejoin="round" aria-hidden="true"><path d="M24 6a11 11 0 0 1 7 19.500c5 3 7 8 7 16H10c0-8 2-13 7-16A11 11 0 0 1 24 6z"/><path d="M20 16v3M28 16v3" stroke-linecap="round"/></svg>
+  </button>
+  <button id="porch" aria-haspopup="dialog">
+   <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 9h34v24H22l-10 8v-8H7z"/><path d="M16 18h16M16 25h10"/></svg>
+   Porchlight
+  </button>
+  <input type="file" id="file" accept="image/*" hidden>
+  <div id="menu" class="card" role="dialog" hidden></div>
+ </main>
+</div>
+<dialog id="feed" aria-labelledby="feedtitle">
+ <div class="sheet">
+  <div class="feedhead">
+   <div><h2 id="feedtitle">Porchlight</h2><span class="meta">The neighborhood feed</span></div>
+   <button id="feedclose">Back to room</button>
+  </div>
+  <div id="feedbody">
+   <p class="meta">You're using Porchlight as</p>
+   <div id="as" role="group" aria-label="Use Porchlight as"></div>
+   <form id="compose">
+    <textarea id="posttext" rows="3" maxlength="280" aria-label="New post"></textarea>
+    <div id="preview" hidden><img alt="Room photo to be posted"><button type="button" id="unsnap">Remove photo</button></div>
+    <div class="composebar"><button type="button" id="snap">📷 Add room photo</button><button class="primary" id="post" disabled>Post</button></div>
+   </form>
+   <p id="feednote" class="meta" role="status"></p>
+   <div id="posts"></div>
+  </div>
+ </div>
+</dialog>
+
+<script type="importmap">{"imports":{"three":"./vendor/three/three.module.min.js","three/addons/":"./vendor/three/addons/"}}</script>
+<script>
+// three.js is kept in vendor/ so the app works offline. Say so plainly if it hasn't been downloaded yet.
+fetch('vendor/three/three.module.min.js',{method:'HEAD'}).then(r=>{if(!r.ok)throw 0}).catch(()=>{
+  const e=document.getElementById('err'); e.hidden=false;
+  e.textContent='The 3D library is missing. Run "npm run vendor" once (it needs internet), then reload.';
+});
+</script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
